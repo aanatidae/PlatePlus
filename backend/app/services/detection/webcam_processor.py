@@ -116,6 +116,14 @@ class WebcamFrameProcessor:
             raise
         except Exception as error:
             logger.exception("Local plate detection failed")
+            if isinstance(error, OSError) and (
+                getattr(error, "winerror", None) == 4551
+                or "application control policy" in str(error).lower()
+            ):
+                raise FrameProcessorError(
+                    "Windows Application Control blocked a library required by local plate detection. "
+                    "Review Windows security settings with your device administrator before retrying."
+                ) from error
             raise FrameProcessorError(
                 "Local plate detection is unavailable. Check the local API logs and restart the API."
             ) from error

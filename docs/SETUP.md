@@ -72,6 +72,23 @@ python -m app.traffic_scheduler
 
 From the project root, run `start_plateplus_demo.bat`. It reuses the existing Docker Compose PostgreSQL service, applies the current migration, runs the idempotent synthetic seed, starts FastAPI and Vite only when their ports are unused, and opens `http://localhost:5173`. It never installs Python or npm dependencies. Backend and frontend logs are written to `.plateplus-demo/logs/`.
 
+If startup reports `DLL load failed while importing _util_cy: An Application Control policy has blocked this file`, reinstall the installed SQLAlchemy version without its optional compiled extensions. Run these commands in PowerShell from the project root:
+
+```powershell
+$sqlalchemyVersion = & .\backend\.venv\Scripts\python.exe -c "from importlib.metadata import version; print(version('SQLAlchemy'))"
+$previousCextSetting = $env:DISABLE_SQLALCHEMY_CEXT
+try {
+    $env:DISABLE_SQLALCHEMY_CEXT = '1'
+    & .\backend\.venv\Scripts\python.exe -m pip install --force-reinstall --no-deps --no-cache-dir --no-binary=sqlalchemy "SQLAlchemy==$sqlalchemyVersion"
+    if ($LASTEXITCODE -ne 0) { throw 'SQLAlchemy repair failed.' }
+} finally {
+    $env:DISABLE_SQLALCHEMY_CEXT = $previousCextSetting
+}
+& .\backend\.venv\Scripts\python.exe -c "import sqlalchemy, alembic; print(sqlalchemy.__version__)"
+```
+
+This requires internet access and uses SQLAlchemy's supported pure Python build; Windows security policy stays enabled. After the import check succeeds, run `start_plateplus_demo.bat` again. The environment variable controls the build, so setting it only when launching the already-installed binary package does not repair the failure.
+
 1. Run `start_plateplus_demo.bat`.
 2. Wait for `PlatePlus demo is ready.` and sign in.
 3. Select **Simulator Toll Plaza** on Overview and choose **Open Camera**.
@@ -104,6 +121,8 @@ npm run dev
 YOLO and PaddleOCR dependencies are intentionally separated because their first use can download assets. Transfer the trained model to `models/trained/car_plate_yolo_best.pt` without adding it to Git. See [COLAB_TRAINING.md](COLAB_TRAINING.md) for training and [OCR_PLATE_PROCESSING.md](OCR_PLATE_PROCESSING.md) for OCR evaluation.
 
 ## Local Webcam ALPR
+
+If local detection fails with `WinError 4551` while loading `torch/lib/shm.dll` or another PyTorch library, Windows Application Control is blocking the native inference runtime. Verify from the project root with `.\backend\.venv\Scripts\python.exe -c "import torch; print(torch.__version__)"`. Ask the device administrator to review the blocked library in **Event Viewer > Applications and Services Logs > Microsoft > Windows > CodeIntegrity > Operational** and determine an appropriate runtime or security configuration. Smart App Control has no per-app exception; see https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions. Restart the API after resolving the block. PyTorch requires native libraries, so the SQLAlchemy pure Python repair does not apply to this failure.
 
 The webcam runs in the browser on the same laptop as the frontend. Camera permission is requested only after selecting **Start camera**; selecting **Stop camera** stops all camera tracks and ends the local backend session. The frontend samples still JPEG frames rather than sending every video frame. Raw frames and crops are not stored by default.
 

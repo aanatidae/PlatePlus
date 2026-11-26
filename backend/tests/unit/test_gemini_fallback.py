@@ -135,6 +135,7 @@ def test_total_deadline_cancels_provider_without_retries():
     result = asyncio.run(service.resolve(ProcessedFrame("no_plate_detected", "Unread"), image()))
     assert result.fallback_status == "gemini_unavailable" and not result.charge_eligible
     assert cancelled == [True]
+    assert "timed out after 1 seconds" in result.message
     provider.recognize.assert_awaited_once()
 
 
@@ -156,6 +157,7 @@ def test_sdk_configuration_uses_backend_key_structured_schema_and_no_retries(mon
         async def __aexit__(self, *args):
             pass
     types = SimpleNamespace(HttpOptions=lambda **kw: kw, HttpRetryOptions=lambda **kw: kw,
+                            ThinkingConfig=lambda **kw: kw,
                             Part=SimpleNamespace(from_bytes=lambda **kw: kw),
                             GenerateContentConfig=lambda **kw: kw)
     genai = SimpleNamespace(Client=Client, types=types)
@@ -168,4 +170,5 @@ def test_sdk_configuration_uses_backend_key_structured_schema_and_no_retries(mon
     assert options[0]["http_options"]["timeout"] == 15000
     assert options[0]["http_options"]["retry_options"]["attempts"] == 1
     assert "response_schema" not in requests[0]["config"]
+    assert requests[0]["config"]["thinking_config"] == {"thinking_level": "low"}
     assert requests[0]["config"]["response_json_schema"] == GeminiPlateResult.model_json_schema()

@@ -110,6 +110,8 @@ class GooglePlateProvider:
         from google import genai
         from google.genai import types
 
+        model = self.settings.gemini_model.strip() or Settings.model_fields["gemini_model"].default
+
         # Key comes solely from backend environment, never a literal or URL.
         # Explicit environment lookup prevents GOOGLE_API_KEY overriding this key.
         async with genai.Client(
@@ -120,13 +122,15 @@ class GooglePlateProvider:
             ),
         ).aio as client:
             response = await client.models.generate_content(
-                model=self.settings.gemini_model.strip() or Settings.model_fields["gemini_model"].default,
+                model=model,
                 contents=[types.Part.from_bytes(data=image, mime_type="image/jpeg"),
                           f"Local OCR: {local_text or 'unread'}. Pattern overlap: {overlap}."],
                 config=types.GenerateContentConfig(
                     system_instruction=INSTRUCTION, temperature=0,
                     response_mime_type="application/json",
                     response_json_schema=GeminiPlateResult.model_json_schema(),
+                    **({"thinking_config": types.ThinkingConfig(thinking_level="low")}
+                       if model.startswith("gemini-3") else {}),
                 ),
             )
             # Revalidate even SDK-parsed output. Never return provider prose/errors.
@@ -175,6 +179,8 @@ class GeminiFallback:
             # No SDK exception logging: it may include headers, URLs or credentials.
             code = getattr(error, "code", None)
             detail = f" (provider HTTP {code})" if type(code) is int and code in {400, 401, 403, 404, 429, 500, 502, 503, 504} else ""
+            if isinstance(error, TimeoutError):
+                detail = f" (timed out after {self.settings.gemini_timeout_seconds:g} seconds)"
             return replace(local, fallback_used=True, fallback_status="gemini_unavailable",
                            message=f"Local ALPR unresolved. Gemini fallback unavailable{detail}. No simulated payment made.")
         if evidence is None:

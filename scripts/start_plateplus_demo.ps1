@@ -12,6 +12,8 @@ function Read-EnvValue([string]$key) { $envPath = Join-Path $root ".env"; if (!(
 Write-Host "[PlatePlus] Checking local prerequisites..."
 $python = Join-Path $root "backend\.venv\Scripts\python.exe"
 if (!(Test-Path -LiteralPath $python)) { Fail "Backend environment is missing: $python. Set up the existing backend environment first; this launcher never installs dependencies." }
+& $python -c "import sqlalchemy, alembic"
+if ($LASTEXITCODE -ne 0) { Fail "Backend database dependencies could not load. If Windows Application Control blocked a SQLAlchemy extension, follow the pure Python repair in docs/SETUP.md before retrying." }
 if (!(Test-Path -LiteralPath (Join-Path $root "frontend\node_modules"))) { Fail "Frontend dependencies are missing. Run npm install once from frontend before using the demo launcher." }
 if (!(Get-Command docker -ErrorAction SilentlyContinue)) { Fail "Docker is unavailable. PlatePlus expects the existing Docker Compose PostgreSQL service; start it manually or install Docker Desktop first." }
 Write-Host "[PlatePlus] Checking PostgreSQL..."

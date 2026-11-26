@@ -40,6 +40,18 @@ def test_processor_returns_no_plate_status_without_detection() -> None:
     assert not result.charge_eligible
 
 
+def test_processor_explains_windows_application_control_failure() -> None:
+    class BlockedDetector:
+        def detect(self, image: np.ndarray) -> list[PlateDetection]:
+            raise OSError("[WinError 4551] An Application Control policy has blocked this file.")
+
+    processor = WebcamFrameProcessor(
+        BlockedDetector(), _Recognizer(OcrResult("", "", 0)), 0.5, 0.7
+    )
+    with pytest.raises(FrameProcessorError, match="Windows Application Control blocked"):
+        processor.process(_frame_bytes())
+
+
 def test_processor_requires_both_confidence_thresholds() -> None:
     detection = PlateDetection(BoundingBox(20, 20, 100, 45), confidence=0.9)
     processor = WebcamFrameProcessor(
