@@ -1,5 +1,24 @@
 # PlatePlus V3 TODO List
 
+## AH. LDP stale traffic expiry — 2026-11-02
+
+- [x] Confirm LDP's permanent 24% came from its 6 October reading; other normal
+  locations have no stored traffic and already follow the current profile.
+- [x] Share recent/non-future traffic selection across normal live telemetry and
+  explicit policy repricing; expire readings older than two minutes.
+- [x] Preserve historical traffic/prices, independent profile variation and the
+  separate Simulator ALPR-only window. Do not activate the scheduler or alter rates.
+- [x] Test 119s/120s/120.01s expiry, 28-day-old and future readings, read-only
+  selected/live responses, history retention and policy/live consistency.
+- [x] Pass 134 backend unit tests and 43 relevant PostgreSQL cases, changed Python
+  Ruff and diff checks. Frontend source/contracts are unchanged.
+- [x] Restart the local API and verify LDP 24%/Normal -> 76.67%/Peak hour; original
+  traffic/price history unchanged, feed still paused, scheduler still disabled.
+- [x] Update current guidance on `codex/fix-stale-ldp-telemetry`. Preserve existing
+  user edits/dataset moves; no commit, push, main modification, install or model run.
+
+Verification details: `docs/V3_STALE_TRAFFIC_FIX.md`.
+
 ## AG. Upload timeout and API responsiveness — 2026-11-01
 
 - [x] Confirm the live API health probe times out during stalled local OCR; trace

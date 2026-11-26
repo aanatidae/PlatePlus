@@ -11,9 +11,9 @@ from app.models import (
     DynamicPricingRule,
     TollLocation,
     TollPrice,
-    TrafficRecord,
     TrafficSimulationSettings,
 )
+from app.services.traffic.current import fresh_traffic_record
 
 
 @dataclass(frozen=True)
@@ -67,9 +67,7 @@ def reprice_current_locations(database: Session, settings: TrafficSimulationSett
         TollLocation.status == "operational"
     ).order_by(TollLocation.id).with_for_update())
     for location in locations:
-        traffic = database.scalar(select(TrafficRecord).where(
-            TrafficRecord.location_id == location.id
-        ).order_by(TrafficRecord.measured_at.desc()).limit(1))
+        traffic = fresh_traffic_record(database, location.id, now)
         if is_webcam_toll(location):
             _, congestion = active_crossing_congestion(database, location, now)
         elif traffic is not None:

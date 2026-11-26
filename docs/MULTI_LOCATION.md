@@ -25,8 +25,12 @@ current locations and omits retired ones. `GET /api/locations/network/live` and
 `GET /api/live/overview?scope=all_locations` exclude retired locations and their
 activity from current network totals. `location_id` scopes monitoring to one
 location; network congestion and speed are capacity weighted, and network toll is
-the arithmetic mean of reporting locations. Persisted telemetry takes priority
-over deterministic profile fallback. Normal activity uses the last hour;
+the arithmetic mean of reporting locations. Persisted normal traffic takes priority
+only when its timestamp is within the last two minutes, inclusive, and not in the
+future. Otherwise the current deterministic Malaysia-time profile supplies traffic;
+expired records remain available as history. Live reads retain the separately
+stored toll and expose fallback/mixed provenance. Explicit pricing-policy saves use
+the same fresh/profile traffic choice. Normal activity uses the last hour;
 Simulator activity uses its rolling 60-second window. Recent lists contain up to
 12 records, and successful payments contribute to simulated revenue.
 

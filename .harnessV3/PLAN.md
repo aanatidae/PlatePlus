@@ -1,5 +1,16 @@
 # PlatePlus V3 Implementation Plan
 
+## Expire old normal-location traffic — 2026-11-02
+
+Completed a shared two-minute/non-future traffic selection for live monitoring and
+explicit policy repricing. Old history no longer prevents a normal location from
+following its current Malaysia-time profile. Independent location profiles and
+Simulator's separate 60-second ALPR window remain intact. Live LDP changed from
+the October 24% reading to 76.67%/Peak hour without altering historical traffic,
+stored prices, scheduler settings or the paused feed. 134 backend unit tests and
+43 relevant PostgreSQL cases passed. Work is on `codex/fix-stale-ldp-telemetry`;
+no commit, push or main changes were made for this fix. See `docs/V3_STALE_TRAFFIC_FIX.md`.
+
 ## Upload stall containment and recovery — 2026-11-01
 
 Completed local native-inference isolation, bounded timeout/worker replacement and

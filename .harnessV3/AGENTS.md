@@ -1,5 +1,23 @@
 # PlatePlus `.harnessV3` Agent Instructions
 
+## Normal-location traffic freshness — 2026-11-02
+
+Current work branch: `codex/fix-stale-ldp-telemetry`; main remains unchanged.
+Normal live telemetry must not be pinned forever by historical traffic. Use the
+shared `traffic.current.fresh_traffic_record` selection: timestamps within the last
+two minutes, inclusive, and never future-dated. Otherwise use the current location's
+minute-bucketed Malaysia-time profile and disclose fallback/mixed provenance.
+Explicit pricing-policy propagation uses the same fresh/profile choice and does
+not link a new price to an expired traffic record. This supersedes older guidance
+that any persisted normal reading always outranks the current profile. Preserve
+stored traffic/prices and separate pricing_category; do not enable the scheduler,
+force all locations into one category or send profile traffic to Simulator.
+
+LDP's old 24% record was from 2026-10-06 Malaysia time; live verification now shows
+76.67%/high at 17:10 on 2026-11-02 with its original history and RM2 recorded toll
+unchanged. 134 unit and 43 relevant PostgreSQL cases passed. The local API was
+restarted; feed and scheduler stayed disabled/paused. See `docs/V3_STALE_TRAFFIC_FIX.md`.
+
 ## Bounded local inference and upload recovery — 2026-11-01
 
 Never execute YOLO/PaddleOCR synchronously on an async API event loop. Local webcam

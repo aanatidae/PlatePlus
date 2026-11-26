@@ -19,9 +19,9 @@ from app.models import (
     TollLocation,
     TollPrice,
     TollTransaction,
-    TrafficRecord,
 )
 from app.schemas.locations import TollLocationRead
+from app.services.traffic.current import fresh_traffic_record
 
 router = APIRouter(
     prefix="/api/locations", tags=["toll locations"], dependencies=[Depends(require_admin)]
@@ -113,11 +113,7 @@ def _state(database: Session, location: TollLocation) -> dict:
                         "revenue": sum((item.amount for item in successful), Decimal(0))},
         }
     fallback = _profiled_fallback(location, rules, now)
-    traffic = database.scalar(
-        select(TrafficRecord)
-        .where(TrafficRecord.location_id == location.id)
-        .order_by(TrafficRecord.measured_at.desc())
-    )
+    traffic = fresh_traffic_record(database, location.id, now)
     price = database.scalar(
         select(TollPrice)
         .where(TollPrice.location_id == location.id)

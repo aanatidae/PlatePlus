@@ -227,6 +227,82 @@ def test_live_congestion_uses_current_rules_without_overwriting_recorded_price(
     assert price.amount == Decimal("5.60") and price.congestion_category == "high"
 
 
+@pytest.mark.parametrize(("age_seconds", "expected_percentage", "source"), [
+    (119, 24, "persisted"),
+    (120, 24, "persisted"),
+    (120.01, 86, "mixed"),
+    (28 * 24 * 60 * 60, 86, "mixed"),
+    (-1, 86, "mixed"),
+])
+def test_live_traffic_expires_without_changing_historical_data_or_stored_toll(
+    network, monkeypatch, age_seconds, expected_percentage, source
+):
+    from app.api import locations as location_api
+    from app.services.traffic import simulation
+
+    client, db, locations = network
+    location = locations[0]
+    now = datetime.now(UTC)
+
+    class Clock:
+        @staticmethod
+        def now(_timezone):
+            return now
+
+    monkeypatch.setattr(location_api, "datetime", Clock)
+    monkeypatch.setattr(simulation, "profile_congestion_for_time", lambda *_: Decimal(86))
+    traffic = db.scalar(select(TrafficRecord).where(TrafficRecord.location_id == location.id))
+    traffic.measured_at = now - timedelta(seconds=age_seconds)
+    traffic.congestion_percentage = Decimal(24)
+    traffic.vehicle_count = 240
+    traffic.congestion_category = "low"
+    db.commit()
+    traffic_id, measured_at = traffic.id, traffic.measured_at
+    price = db.scalar(select(TollPrice).where(TollPrice.location_id == location.id))
+    price_id, amount = price.id, price.amount
+    writes = []
+
+    def observe(connection, cursor, statement, *args):
+        if statement.lstrip().upper().startswith(("INSERT", "UPDATE", "DELETE")):
+            writes.append(statement)
+
+    event.listen(db.bind, "before_cursor_execute", observe)
+    try:
+        for path in [f"/api/locations/{location.id}/live", f"/api/live/overview?location_id={location.id}"]:
+            response = client.get(path)
+            assert response.status_code == 200, response.text
+            body = response.json()
+            state = body if "telemetry" in body else body["locations"][0]
+            live = state["telemetry"]
+            assert Decimal(str(live["congestion_percentage"])) == expected_percentage
+            assert live["congestion_category"] == ("low" if source == "persisted" else "severe")
+            assert state["telemetry_source"] == source
+            assert Decimal(str(live["current_toll_price"])) == amount
+            assert live["pricing_category"] == price.congestion_category
+        assert writes == []
+    finally:
+        event.remove(db.bind, "before_cursor_execute", observe)
+    db.expire_all()
+    original = db.get(TrafficRecord, traffic_id)
+    assert original.measured_at == measured_at and original.congestion_percentage == 24
+    assert db.get(TollPrice, price_id).amount == amount
+
+
+def test_future_measurement_cannot_hide_a_fresh_current_reading(network):
+    from app.services.traffic.current import fresh_traffic_record
+
+    _, db, locations = network
+    location = locations[0]
+    now = datetime.now(UTC)
+    fresh = db.scalar(select(TrafficRecord).where(TrafficRecord.location_id == location.id))
+    fresh.measured_at = now - timedelta(seconds=30)
+    db.add(TrafficRecord(location_id=location.id, measured_at=now + timedelta(days=1),
+                        congestion_percentage=90, congestion_category="severe",
+                        vehicle_count=900, road_capacity=1000))
+    db.commit()
+    assert fresh_traffic_record(db, location.id, now).id == fresh.id
+
+
 def test_intelligence_summary_exposes_thresholds_and_location_trace(network):
     client, _, locations = network
     response = client.get(f"/api/intelligence/summary?location_id={locations[0].id}")
